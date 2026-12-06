@@ -10,4 +10,4 @@ if exist "C:\Program Files\Java\jdk-21.0.11\bin\java.exe" (
     set "JAVA_CMD=java"
 )
 
-"%JAVA_CMD%" -cp out Main
+"%JAVA_CMD%" -cp "out;lib\*" Main

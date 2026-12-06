@@ -20,3 +20,14 @@ Thumbs.db
 
 # Report file made by the program
 parcels_report.txt
+
+# Log file made by the program
+audit.log
+
+# Files made by the background threads
+notifications.log
+backup.txt
+
+# MySQL settings (has a password) and the downloaded JDBC driver
+db.properties
+lib/*.jar

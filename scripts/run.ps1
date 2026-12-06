@@ -11,7 +11,7 @@ if (-not (Test-Path "out\Main.class")) {
 }
 
 if (Get-Command java -ErrorAction SilentlyContinue) {
-    & java -cp out Main
+    & java -cp "out;lib\*" Main
 } elseif (Test-Path "C:\Program Files\Java\jdk-21.0.11\bin\java.exe") {
-    & "C:\Program Files\Java\jdk-21.0.11\bin\java.exe" -cp out Main
+    & "C:\Program Files\Java\jdk-21.0.11\bin\java.exe" -cp "out;lib\*" Main
 }
