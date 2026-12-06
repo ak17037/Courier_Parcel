@@ -1,0 +1,6 @@
+# Copy this file to db.properties and put your own MySQL user and password in it.
+# db.properties is ignored by git, so your password is never pushed.
+# createDatabaseIfNotExist=true makes courier_db by itself on the first run.
+url=jdbc:mysql://localhost:3306/courier_db?createDatabaseIfNotExist=true
+user=root
+password=YOUR_MYSQL_PASSWORD
