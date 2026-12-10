@@ -1,3 +1,5 @@
+import java.util.ArrayList;
+
 public class CustomerMenu {
 
     static void show() {
@@ -35,7 +37,10 @@ public class CustomerMenu {
         String city = Main.readText("City  : ");
 
         int id = Main.customers.size() + 1;
-        Main.customers.add(new Customer(id, name, phone, city));
+        Customer c = new Customer(id, name, phone, city);
+        Main.customers.add(c);
+        CustomerDAO.save(c);
+        AuditLog.write("Added customer #" + id + " " + name);
         System.out.println("Customer added. Customer ID = " + id);
     }
 
@@ -55,7 +60,18 @@ public class CustomerMenu {
                 found = true;
             }
         }
-        if (!found) System.out.println("No customer found.");
+        if (found) return;
+
+        // nothing matched exactly, maybe the name was typed with a mistake
+        ArrayList<Customer> similar = SmartSearch.similarCustomers(text);
+        if (similar.isEmpty()) {
+            System.out.println("No customer found.");
+            return;
+        }
+        System.out.println("No exact match. Did you mean:");
+        for (Customer c : similar) {
+            printCustomer(c);
+        }
     }
 
     static void customerParcels() {
