@@ -1,6 +1,4 @@
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 
 public class Parcel {
@@ -19,10 +17,24 @@ public class Parcel {
     private String vehicleNumber;
     private LocalDate bookingDate;
     private LocalDate expectedDate;
-    private ArrayList<String> history = new ArrayList<>();
+    private String couponCode;      // null if no coupon was used
+    private double discount;
+    private ArrayList<TrackingEvent> history = new ArrayList<>();
+    private boolean savedInDb = false;   // true once the parcel row is in the database
 
+    // a new booking
     public Parcel(String waybill, Customer sender, Customer receiver, Facility from, Facility to, double weight,
                   String service, double itemValue, double amount, String paymentMethod, boolean paid) {
+        this(waybill, sender, receiver, from, to, weight, service, itemValue, amount, paymentMethod, paid,
+                "BOOKED", null, LocalDate.now(), LocalDate.now().plusDays(PriceCalculator.deliveryDays(service)));
+        this.savedInDb = false;   // ParcelDAO.insert() saves it after booking is complete
+        setStatus("BOOKED", "Booked at " + from.getName());
+    }
+
+    // a parcel loaded from the database: no new tracking step and no SMS
+    public Parcel(String waybill, Customer sender, Customer receiver, Facility from, Facility to, double weight,
+                  String service, double itemValue, double amount, String paymentMethod, boolean paid,
+                  String status, String vehicleNumber, LocalDate bookingDate, LocalDate expectedDate) {
         this.waybill = waybill;
         this.sender = sender;
         this.receiver = receiver;
@@ -34,27 +46,52 @@ public class Parcel {
         this.amount = amount;
         this.paymentMethod = paymentMethod;
         this.paid = paid;
-        this.bookingDate = LocalDate.now();
-        this.expectedDate = bookingDate.plusDays(PriceCalculator.deliveryDays(service));
-        setStatus("BOOKED", "Booked at " + from.getName());
+        this.status = status;
+        this.vehicleNumber = vehicleNumber;
+        this.bookingDate = bookingDate;
+        this.expectedDate = expectedDate;
+        this.savedInDb = true;
     }
 
-    // changes the status and saves it in the tracking history
+    // changes the status (done by the logged in user)
     public void setStatus(String status, String remark) {
+        String user = Login.currentUser;
+        if (user == null) user = "system";
+        setStatus(status, remark, user);
+    }
+
+    // synchronized: a van thread and the menu may change the same parcel at the same time
+    public synchronized void setStatus(String status, String remark, String doneBy) {
         this.status = status;
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
-        history.add(LocalDateTime.now().format(fmt) + " | " + status + " | " + remark);
+        TrackingEvent event = new TrackingEvent(waybill, status, remark, doneBy);
+        history.add(event);
+        if (savedInDb) {
+            TrackingEventDAO.save(event);
+            ParcelDAO.update(this);
+        }
+        AuditLog.write(doneBy, "Parcel " + waybill + " is now " + status);
+        Main.notifications.add(new Notification(receiver.getPhone(),
+                "Parcel " + waybill + " is now " + status + ": " + remark));
+    }
+
+    // changes the status only if nobody else changed it first, returns false if it was already changed
+    public synchronized boolean changeStatus(String expected, String status, String remark, String doneBy) {
+        if (!this.status.equals(expected)) return false;
+        setStatus(status, remark, doneBy);
+        return true;
     }
 
     // a parcel is late if it is still on the way after the expected date
     public boolean isDelayed() {
-        if (status.equals("DELIVERED") || status.equals("RETURNED") || status.equals("CANCELLED")) return false;
+        String s = getStatus();
+        if (s.equals("DELIVERED") || s.equals("RETURNED") || s.equals("CANCELLED")) return false;
         return LocalDate.now().isAfter(expectedDate);
     }
 
     public String getPaymentStatus() {
-        if (status.equals("CANCELLED") && paid) return "Refunded";
-        if (status.equals("CANCELLED")) return "Cancelled";
+        String s = getStatus();
+        if (s.equals("CANCELLED") && paid) return "Refunded";
+        if (s.equals("CANCELLED")) return "Cancelled";
         if (paid) return "Paid";
         return "Pending";
     }
@@ -70,13 +107,25 @@ public class Parcel {
     public double getAmount() { return amount; }
     public String getPaymentMethod() { return paymentMethod; }
     public boolean isPaid() { return paid; }
-    public String getStatus() { return status; }
+    public synchronized String getStatus() { return status; }
     public String getVehicleNumber() { return vehicleNumber; }
     public LocalDate getBookingDate() { return bookingDate; }
     public LocalDate getExpectedDate() { return expectedDate; }
-    public ArrayList<String> getHistory() { return history; }
+    public String getCouponCode() { return couponCode; }
+    public double getDiscount() { return discount; }
+    // gives a copy, so nobody reads the list while a thread is adding to it
+    public synchronized ArrayList<TrackingEvent> getHistory() { return new ArrayList<>(history); }
 
     public void setPaid(boolean paid) { this.paid = paid; }
     public void setPaymentMethod(String method) { this.paymentMethod = method; }
     public void setVehicleNumber(String number) { this.vehicleNumber = number; }
+
+    public synchronized void addLoadedEvent(TrackingEvent e) { history.add(e); }
+
+    public synchronized void setSavedInDb(boolean saved) { this.savedInDb = saved; }
+
+    public void setCoupon(String code, double discount) {
+        this.couponCode = code;
+        this.discount = discount;
+    }
 }

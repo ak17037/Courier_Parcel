@@ -37,6 +37,7 @@ public class ComplaintMenu {
 
         int id = Main.complaints.size() + 1;
         Main.complaints.add(new Complaint(id, p, type, details));
+        AuditLog.write("Complaint #" + id + " registered for " + p.getWaybill());
         System.out.println("Complaint registered. Complaint ID = " + id);
     }
 
@@ -69,6 +70,7 @@ public class ComplaintMenu {
         }
         String reply = Main.readText("Action taken / reply: ");
         found.resolve(reply);
+        AuditLog.write("Complaint #" + id + " resolved");
         System.out.println("Complaint #" + id + " resolved.");
     }
 
