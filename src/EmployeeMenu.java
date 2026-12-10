@@ -52,7 +52,10 @@ public class EmployeeMenu {
         for (Employee e : Main.employees) {
             if (e.getId() >= id) id = e.getId() + 1;
         }
-        Main.employees.add(new Employee(id, name, role, phone, f));
+        Employee e = new Employee(id, name, role, phone, f);
+        Main.employees.add(e);
+        MasterDataDAO.saveEmployee(e);
+        AuditLog.write("Added employee #" + id + " " + name + " (" + role + ")");
         System.out.println("Employee added. Employee ID = " + id);
     }
 
@@ -81,6 +84,8 @@ public class EmployeeMenu {
             return;
         }
         e.setFacility(f);
+        MasterDataDAO.saveEmployee(e);
+        AuditLog.write("Moved employee #" + e.getId() + " to " + f.getName());
         System.out.println(e.getName() + " now works at " + f.getName() + ".");
     }
 
@@ -92,6 +97,8 @@ public class EmployeeMenu {
         }
         if (Main.readYesNo("Remove " + e.getName() + "?")) {
             Main.employees.remove(e);
+            MasterDataDAO.deleteEmployee(e);
+            AuditLog.write("Removed employee #" + e.getId() + " " + e.getName());
             System.out.println("Employee removed.");
         }
     }
