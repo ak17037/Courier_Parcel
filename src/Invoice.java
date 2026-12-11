@@ -10,6 +10,10 @@ public class Invoice {
         System.out.println("Service  : " + p.getService() + " (expected by " + p.getExpectedDate() + ")");
         System.out.println("-----------------------------------------");
         PriceCalculator.showBill(p.getWeight(), p.getService(), p.getFrom(), p.getTo(), p.getItemValue());
+        if (p.getCouponCode() != null) {
+            System.out.printf("Coupon %-17s: -Rs %.2f%n", p.getCouponCode(), p.getDiscount());
+            System.out.printf("NET AMOUNT              : Rs %.2f%n", p.getAmount());
+        }
         System.out.println("-----------------------------------------");
         System.out.println("Payment  : " + p.getPaymentMethod() + " - " + p.getPaymentStatus());
         System.out.println("=========================================");

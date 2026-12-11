@@ -42,6 +42,7 @@ public class ParcelMenu {
             System.out.println("Facility not found.");
             return;
         }
+        System.out.println("Road route: " + RouteFinder.describe(RouteCache.getRoute(from.getId(), to.getId())));
 
         double weight = Main.readDouble("Weight (kg) : ");
         if (weight <= 0) {
@@ -57,6 +58,13 @@ public class ParcelMenu {
 
         System.out.println();
         double total = PriceCalculator.showBill(weight, service, from, to, itemValue);
+        Coupon coupon = Coupon.askCode();
+        double discount = 0;
+        if (coupon != null) {
+            discount = coupon.discountOn(total);
+            total = total - discount;
+            System.out.printf("Coupon %s applied: -Rs %.2f, you pay Rs %.2f%n", coupon.getCode(), discount, total);
+        }
         if (!Main.readYesNo("Confirm booking?")) {
             System.out.println("Booking cancelled.");
             return;
@@ -65,10 +73,17 @@ public class ParcelMenu {
         String method = PaymentMenu.choosePaymentMethod();
         boolean paid = Main.readYesNo("Paid now?");
 
-        String waybill = "WB" + nextWaybill;
+        String waybill = WaybillGenerator.make(nextWaybill);   // e.g. WB10017, last digit is a check digit
         nextWaybill++;
         Parcel p = new Parcel(waybill, sender, receiver, from, to, weight, service, itemValue, total, method, paid);
-        Main.parcels.add(p);
+        if (coupon != null) {
+            coupon.use();
+            p.setCoupon(coupon.getCode(), discount);
+        }
+        synchronized (Main.parcels) {   // background threads read this list too
+            Main.parcels.add(p);
+        }
+        ParcelDAO.insert(p);
         System.out.println("Parcel booked! Waybill number: " + waybill);
         System.out.println("Expected delivery date: " + p.getExpectedDate());
 
