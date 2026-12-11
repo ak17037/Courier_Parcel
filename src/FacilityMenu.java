@@ -29,7 +29,10 @@ public class FacilityMenu {
             return;
         }
         int id = Main.facilities.size() + 1;
-        Main.facilities.add(new Facility(id, name, city));
+        Facility f = new Facility(id, name, city);
+        Main.facilities.add(f);
+        MasterDataDAO.saveFacility(f);
+        AuditLog.write("Added facility #" + id + " " + name);
         System.out.println("Facility added. Facility ID = " + id);
     }
 
