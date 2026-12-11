@@ -7,6 +7,8 @@ public class VehicleMenu {
             System.out.println("2. View all vehicles");
             System.out.println("3. Change vehicle status");
             System.out.println("4. Parcels on a vehicle");
+            System.out.println("5. Plan the best load for a vehicle");
+            System.out.println("6. Plan stop order for a vehicle");
             System.out.println("0. Back");
             int choice = Main.readInt("Enter choice: ");
 
@@ -15,6 +17,8 @@ public class VehicleMenu {
                 case 2: viewAll(); break;
                 case 3: changeStatus(); break;
                 case 4: parcelsOnVehicle(); break;
+                case 5: LoadPlanner.planForVehicle(); break;
+                case 6: DeliveryPlanner.planForVehicle(); break;
                 case 0: return;
                 default: System.out.println("Invalid choice.");
             }
@@ -37,7 +41,10 @@ public class VehicleMenu {
             System.out.println("Capacity must be more than 0.");
             return;
         }
-        Main.vehicles.add(new Vehicle(number, model, capacity));
+        Vehicle v = new Vehicle(number, model, capacity);
+        Main.vehicles.add(v);
+        MasterDataDAO.saveVehicle(v);
+        AuditLog.write("Added vehicle " + number);
         System.out.println("Vehicle added.");
     }
 
@@ -75,6 +82,8 @@ public class VehicleMenu {
         } else {
             v.setStatus("Available");
         }
+        MasterDataDAO.saveVehicle(v);
+        AuditLog.write("Vehicle " + v.getNumber() + " set to " + v.getStatus());
         System.out.println("Vehicle " + v.getNumber() + " is now " + v.getStatus() + ".");
     }
 
