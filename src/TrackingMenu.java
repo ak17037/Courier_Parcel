@@ -1,3 +1,6 @@
+import java.util.ArrayList;
+import java.util.Collections;
+
 // Parcel journey: BOOKED -> IN_TRANSIT -> ARRIVED -> OUT_FOR_DELIVERY -> DELIVERED (or RETURNED)
 public class TrackingMenu {
 
@@ -27,7 +30,7 @@ public class TrackingMenu {
     }
 
     static void track() {
-        Parcel p = Main.findParcel(Main.readText("Waybill number: "));
+        Parcel p = ParcelCache.find(Main.readText("Waybill number: "));
         if (p == null) {
             System.out.println("Parcel not found.");
             return;
@@ -35,20 +38,23 @@ public class TrackingMenu {
         System.out.println("\nWaybill  : " + p.getWaybill());
         System.out.println("From     : " + p.getSender().getName() + " (" + p.getFrom().getName() + ")");
         System.out.println("To       : " + p.getReceiver().getName() + " (" + p.getTo().getName() + ")");
+        System.out.println("Route    : " + RouteFinder.describe(RouteCache.getRoute(p.getFrom().getId(), p.getTo().getId())));
         System.out.println("Weight   : " + p.getWeight() + " kg, " + p.getService());
         System.out.printf("Amount   : Rs %.2f (%s, %s)%n", p.getAmount(), p.getPaymentMethod(), p.getPaymentStatus());
         System.out.println("Booked   : " + p.getBookingDate() + ", expected by " + p.getExpectedDate());
         System.out.println("Status   : " + p.getStatus());
         if (p.isDelayed()) System.out.println("NOTE     : This parcel is DELAYED!");
         System.out.println("History  :");
-        for (String h : p.getHistory()) {
-            System.out.println("   " + h);
+        ArrayList<TrackingEvent> history = p.getHistory();
+        Collections.sort(history);   // oldest step first
+        for (TrackingEvent e : history) {
+            System.out.println("   " + e);
         }
     }
 
     // asks for a waybill and checks the parcel is in the needed status
     static Parcel askParcel(String neededStatus) {
-        Parcel p = Main.findParcel(Main.readText("Waybill number: "));
+        Parcel p = ParcelCache.find(Main.readText("Waybill number: "));
         if (p == null) {
             System.out.println("Parcel not found.");
             return null;
@@ -79,16 +85,35 @@ public class TrackingMenu {
             System.out.println("Vehicle is full. Space left: " + (v.getCapacity() - load) + " kg");
             return;
         }
+        dispatchParcel(p, v);
+    }
 
+    // puts the parcel on the vehicle (also used by the load planner)
+    static void dispatchParcel(Parcel p, Vehicle v) {
         p.setVehicleNumber(v.getNumber());
         p.setStatus("IN_TRANSIT", "Left " + p.getFrom().getName() + " on vehicle " + v.getNumber());
-        System.out.println("Parcel dispatched.");
+        System.out.println("Parcel " + p.getWaybill() + " dispatched.");
+
+        // start a thread that drives the van and marks the parcel ARRIVED at the end of the trip
+        ArrayList<Integer> route = RouteCache.getRoute(p.getFrom().getId(), p.getTo().getId());
+        if (route.isEmpty()) {
+            System.out.println("No road route known, mark it arrived by hand when it reaches.");
+            return;
+        }
+        int hours = RouteFinder.totalHours(Main.network, route);
+        new VanSimulator(p, v.getNumber(), hours).start();
+        System.out.println("Van is on the road: " + hours + " hour(s), about "
+                + (hours * VanSimulator.SECONDS_PER_ROAD_HOUR) + " seconds in demo time.");
     }
 
     static void arrived() {
         Parcel p = askParcel("IN_TRANSIT");
         if (p == null) return;
-        p.setStatus("ARRIVED", "Reached " + p.getTo().getName());
+        // the van thread may have marked it arrived while we were typing
+        if (!p.changeStatus("IN_TRANSIT", "ARRIVED", "Reached " + p.getTo().getName(), Login.currentUser)) {
+            System.out.println("The van already marked this parcel " + p.getStatus() + ".");
+            return;
+        }
         System.out.println("Parcel arrived at " + p.getTo().getName() + ".");
     }
 
@@ -132,6 +157,7 @@ public class TrackingMenu {
             }
             p.setPaid(true);
             p.setPaymentMethod("Cash");
+            AuditLog.write("Collected cash Rs " + String.format("%.2f", p.getAmount()) + " for " + p.getWaybill());
         }
         p.setStatus("DELIVERED", "Delivered to " + p.getReceiver().getName());
         System.out.println("Parcel delivered.");
