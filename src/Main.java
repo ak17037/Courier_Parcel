@@ -11,11 +11,18 @@ public class Main {
     static ArrayList<Parcel> parcels = new ArrayList<>();
     static ArrayList<Complaint> complaints = new ArrayList<>();
     static ArrayList<Feedback> feedbacks = new ArrayList<>();
+    static ArrayList<Coupon> coupons = new ArrayList<>();
+    static RoadNetwork network = new RoadNetwork();
+
+    // background jobs (threads)
+    static NotificationQueue notifications = new NotificationQueue();
+    static DelayMonitorThread delayMonitor = new DelayMonitorThread(30 * 1000);   // checks every 30 seconds
 
     static Scanner sc = new Scanner(System.in);
 
     public static void main(String[] args) {
-        loadSampleData();
+        DBConnection.start();
+        DataLoader.load();
 
         System.out.println("=========================================");
         System.out.println("    COURIER & PARCEL MANAGEMENT SYSTEM   ");
@@ -25,6 +32,8 @@ public class Main {
             System.out.println("Too many wrong tries. Program closed.");
             return;
         }
+        startBackgroundJobs();
+        Dashboard.show();
 
         while (true) {
             System.out.println("\n------ MAIN MENU (user: " + Login.currentUser + ") ------");
@@ -38,6 +47,9 @@ public class Main {
             System.out.println("8.  Complaints");
             System.out.println("9.  Customer Feedback");
             System.out.println("10. Reports");
+            System.out.println("11. Dashboard");
+            System.out.println("12. Routes & Roads");
+            System.out.println("13. Change my password");
             System.out.println("0.  Logout & Exit");
             int choice = readInt("Enter choice: ");
 
@@ -52,12 +64,36 @@ public class Main {
                 case 8: ComplaintMenu.show(); break;
                 case 9: FeedbackMenu.show(); break;
                 case 10: ReportMenu.show(); break;
+                case 11: Dashboard.show(); break;
+                case 12: RouteMenu.show(); break;
+                case 13: Login.changePassword(); break;
                 case 0:
+                    AuditLog.write("Logged out");
+                    shutDown();
                     System.out.println("Logged out. Thank you, goodbye!");
                     return;
                 default:
                     System.out.println("Invalid choice, try again.");
             }
+        }
+    }
+
+    static void startBackgroundJobs() {
+        new NotificationWorker(notifications).start();
+        delayMonitor.start();
+        new AutoBackupThread(5 * 60 * 1000).start();   // every 5 minutes
+    }
+
+    // saves a last backup and gives the SMS worker up to 5 seconds to finish
+    static void shutDown() {
+        AutoBackupThread.saveNow();
+        if (notifications.getPending() > 0) {
+            System.out.println("Sending " + notifications.getPending() + " remaining SMS...");
+        }
+        try {
+            notifications.waitUntilAllSent(5000);
+        } catch (InterruptedException e) {
+            // closing anyway
         }
     }
 
@@ -84,6 +120,20 @@ public class Main {
         vehicles.add(new Vehicle("PB10AB1234", "Tata Ace", 750));
         vehicles.add(new Vehicle("DL01CD5678", "Mahindra Bolero", 1200));
         vehicles.add(new Vehicle("GJ01GH3456", "Eicher Pro", 3000));
+    }
+
+    // coupons and roads are not in the database, they are always set here
+    static void loadCouponsAndRoads() {
+        coupons.add(new Coupon("FEST10", 10, 100, 50));   // 10% off, up to Rs 100
+        coupons.add(new Coupon("FIRST20", 20, 150, 1));   // 20% off, only one use
+
+        // roads between facilities (facility IDs, hours by road)
+        network.addRoad(1, 5, 1);    // Chandigarh Hub - Sector 17 Branch
+        network.addRoad(1, 3, 2);    // Chandigarh Hub - Ludhiana Branch
+        network.addRoad(5, 3, 4);    // Sector 17 Branch - Ludhiana Branch (slow road)
+        network.addRoad(1, 2, 5);    // Chandigarh Hub - Delhi Hub
+        network.addRoad(3, 2, 6);    // Ludhiana Branch - Delhi Hub
+        network.addRoad(2, 4, 16);   // Delhi Hub - Ahmedabad Branch
     }
 
     // ---------- search methods ----------
