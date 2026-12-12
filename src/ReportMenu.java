@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -12,6 +13,10 @@ public class ReportMenu {
             System.out.println("3. Customer-wise report");
             System.out.println("4. Income by service type");
             System.out.println("5. Save parcel list to a file");
+            System.out.println("6. View audit log (admin)");
+            System.out.println("7. Cache statistics");
+            System.out.println("8. View sent SMS messages");
+            System.out.println("9. Top parcels by amount");
             System.out.println("0. Back");
             int choice = Main.readInt("Enter choice: ");
 
@@ -21,6 +26,10 @@ public class ReportMenu {
                 case 3: customerReport(); break;
                 case 4: serviceIncome(); break;
                 case 5: saveToFile(); break;
+                case 6: AuditLog.showLast(20); break;
+                case 7: cacheStats(); break;
+                case 8: AuditLog.showFile(NotificationWorker.FILE_NAME, 15); break;
+                case 9: topParcels(); break;
                 case 0: return;
                 default: System.out.println("Invalid choice.");
             }
@@ -93,6 +102,51 @@ public class ReportMenu {
             }
             System.out.printf("%-10s %-8d Rs %.2f%n", s, count, income);
         }
+    }
+
+    static void topParcels() {
+        ArrayList<Parcel> sorted = mergeSort(new ArrayList<>(Main.parcels));
+        if (sorted.isEmpty()) {
+            System.out.println("No parcels yet.");
+            return;
+        }
+        System.out.println();
+        System.out.println("Rank  Waybill   Amount      Sender          Status");
+        for (int i = 0; i < sorted.size() && i < 10; i++) {
+            Parcel p = sorted.get(i);
+            System.out.printf("%-5d %-9s %-11.2f %-15s %s%n", i + 1, p.getWaybill(), p.getAmount(),
+                    p.getSender().getName(), p.getStatus());
+        }
+    }
+
+    // merge sort, biggest amount first: split the list in two halves, sort each half, then merge them
+    static ArrayList<Parcel> mergeSort(ArrayList<Parcel> list) {
+        if (list.size() <= 1) return list;
+        int middle = list.size() / 2;
+        ArrayList<Parcel> left = mergeSort(new ArrayList<>(list.subList(0, middle)));
+        ArrayList<Parcel> right = mergeSort(new ArrayList<>(list.subList(middle, list.size())));
+
+        ArrayList<Parcel> merged = new ArrayList<>();
+        int i = 0;
+        int j = 0;
+        while (i < left.size() && j < right.size()) {
+            if (left.get(i).getAmount() >= right.get(j).getAmount()) {
+                merged.add(left.get(i));
+                i++;
+            } else {
+                merged.add(right.get(j));
+                j++;
+            }
+        }
+        while (i < left.size()) merged.add(left.get(i++));
+        while (j < right.size()) merged.add(right.get(j++));
+        return merged;
+    }
+
+    static void cacheStats() {
+        System.out.println();
+        ParcelCache.cache.printStats("Parcel lookup cache:");
+        RouteCache.cache.printStats("Route cache:");
     }
 
     static void saveToFile() {

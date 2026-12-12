@@ -6,6 +6,8 @@ public class PaymentMenu {
             System.out.println("1. View all payments");
             System.out.println("2. Collect a pending payment");
             System.out.println("3. Print invoice");
+            System.out.println("4. View coupons");
+            System.out.println("5. Add a coupon (admin)");
             System.out.println("0. Back");
             int choice = Main.readInt("Enter choice: ");
 
@@ -13,6 +15,8 @@ public class PaymentMenu {
                 case 1: viewAll(); break;
                 case 2: collect(); break;
                 case 3: printInvoice(); break;
+                case 4: Coupon.viewAll(); break;
+                case 5: Coupon.addCoupon(); break;
                 case 0: return;
                 default: System.out.println("Invalid choice.");
             }
@@ -56,6 +60,8 @@ public class PaymentMenu {
         String method = choosePaymentMethod();
         p.setPaymentMethod(method);
         p.setPaid(true);
+        ParcelDAO.update(p);
+        AuditLog.write("Collected Rs " + String.format("%.2f", p.getAmount()) + " by " + method + " for " + p.getWaybill());
         System.out.printf("Rs %.2f received by %s.%n", p.getAmount(), method);
     }
 
